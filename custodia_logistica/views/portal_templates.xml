@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="portal_my_home_services" inherit_id="portal.portal_my_home" name="Portal Home - Servicios Custodia">
+        <xpath expr="//div[contains(@class, 'o_portal_docs')]" position="inside">
+            <a class="o_portal_doc" href="/mis-servicios">
+                <span class="o_portal_doc_title">Mis Servicios de Custodia</span>
+                <span class="o_portal_doc_count" t-esc="services_count if services_count is not None else 0"/>
+            </a>
+        </xpath>
+    </template>
+
+    <template id="portal_service_list" name="Mis Servicios de Custodia">
+        <t t-call="portal.portal_layout">
+            <div class="container my-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="mb-0">Mis Servicios / Alertas</h2>
+                    <a href="/solicitar-servicio" class="btn btn-primary">Nueva Alerta</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Tipo</th>
+                                <th>Fecha programada</th>
+                                <th>Ruta</th>
+                                <th>Load ID</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="services" t-as="service">
+                                <td>
+                                    <a t-att-href="'/mis-servicios/%s?access_token=%s' % (service.id, service.access_token)">
+                                        <t t-esc="service.name"/>
+                                    </a>
+                                </td>
+                                <td><t t-esc="service.request_type and dict(service._fields['request_type'].selection).get(service.request_type) or '-'"/></td>
+                                <td><t t-esc="service.start_datetime or '-'"/></td>
+                                <td><t t-esc="service.ruta_id.name if service.ruta_id else '-'"/></td>
+                                <td><t t-esc="service.load_id or '-'"/></td>
+                                <td><t t-esc="dict(service._fields['state'].selection).get(service.state)"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_service_detail" name="Detalle Servicio Custodia">
+        <t t-call="portal.portal_layout">
+            <div class="container my-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="mb-0">Servicio <t t-esc="service.name"/></h2>
+                    <span class="badge bg-info text-dark" t-esc="dict(service._fields['state'].selection).get(service.state)"/>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p><strong>Cliente:</strong> <t t-esc="service.partner_id.name"/></p>
+                                <p><strong>Ruta:</strong> <t t-esc="service.ruta_id.name if service.ruta_id else '-'"/></p>
+                                <p><strong>Inicio Programado:</strong> <t t-esc="service.start_datetime"/></p>
+                                <p><strong>Nivel de Seguridad:</strong> <t t-esc="dict(service._fields['nivel_seguridad'].selection).get(service.nivel_seguridad) if service.nivel_seguridad else '-'"/></p>
+                                <p><strong>Load ID:</strong> <t t-esc="service.load_id or '-'"/></p>
+                            </div>
+                            <div class="col-md-6">
+                                <p><strong>Unidad:</strong> <t t-esc="service.tipo_unidad or '-'"/></p>
+                                <p><strong>Placas:</strong> <t t-esc="service.placas or '-'"/></p>
+                                <p><strong>Transporte:</strong> <t t-esc="service.transporte or '-'"/></p>
+                                <p><strong>Operador:</strong> <t t-esc="service.operador1_nombre or '-'"/></p>
+                            </div>
+                        </div>
+
+                        <hr/>
+                        <a t-att-href="'/mis-servicios/%s/editar?access_token=%s' % (service.id, service.access_token)"
+                           class="btn btn-outline-primary me-2">
+                            Editar datos
+                        </a>
+                        <t t-if="can_convert_alert">
+                            <a t-att-href="'/mis-servicios/%s/convertir?access_token=%s' % (service.id, service.access_token)"
+                               class="btn btn-warning">
+                                Convertir alerta a solicitud
+                            </a>
+                        </t>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><strong>Ruta Planeada</strong></div>
+                    <div class="card-body">
+                        <div id="route-summary" style="display:none;" class="alert alert-light border mb-3">
+                            <strong>Distancia:</strong> <span id="route-distance">-</span>
+                            <span class="mx-2">|</span>
+                            <strong>Duración estimada:</strong> <span id="route-duration">-</span>
+                        </div>
+                        <div id="route-map" t-att-data-ruta-id="service.ruta_id.id if service.ruta_id else ''" style="height: 360px; border-radius: 6px;"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><strong>Monitoreo en Vivo</strong></div>
+                    <div class="card-body">
+                        <div id="live-map" t-att-data-service-id="service.id" t-att-data-token="service.access_token" style="height: 320px; border-radius: 6px;"></div>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_service_edit" name="Editar Alerta/Servicio Custodia">
+        <t t-call="portal.portal_layout">
+            <div class="container my-4">
+                <h3 class="mb-3">Editar <t t-esc="service.name"/></h3>
+                <form t-att-action="'/mis-servicios/%s/editar?access_token=%s' % (service.id, service.access_token)" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contacto Solicitante *</label>
+                            <select name="contact_id" class="form-select" required="1">
+                                <t t-foreach="contacts" t-as="c">
+                                    <option t-att-value="c.id" t-att-selected="'selected' if service.contact_id.id == c.id else None"><t t-esc="c.name"/></option>
+                                </t>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Fecha y Hora de Inicio *</label>
+                            <input type="datetime-local" name="start_datetime" class="form-control" t-att-value="service.start_datetime and service.start_datetime.strftime('%Y-%m-%dT%H:%M') or ''" required="1"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Carrier</label>
+                            <select name="carrier_id" class="form-select">
+                                <option value="">-- Opcional --</option>
+                                <t t-foreach="carriers" t-as="car">
+                                    <option t-att-value="car.id" t-att-selected="'selected' if service.carrier_id.id == car.id else None"><t t-esc="car.name"/></option>
+                                </t>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Nivel de Seguridad</label>
+                            <select name="nivel_seguridad" class="form-select">
+                                <option value="">-- Opcional --</option>
+                                <option value="1" t-att-selected="'selected' if service.nivel_seguridad == '1' else None">Nivel 1</option>
+                                <option value="2" t-att-selected="'selected' if service.nivel_seguridad == '2' else None">Nivel 2</option>
+                                <option value="3" t-att-selected="'selected' if service.nivel_seguridad == '3' else None">Nivel 3</option>
+                                <option value="4" t-att-selected="'selected' if service.nivel_seguridad == '4' else None">Nivel 4</option>
+                                <option value="4x" t-att-selected="'selected' if service.nivel_seguridad == '4x' else None">Excepción + Nivel 4</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Load ID</label>
+                            <input type="text" name="load_id" class="form-control" t-att-value="service.load_id or ''"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tipo de Unidad</label>
+                            <input type="text" name="tipo_unidad" class="form-control" t-att-value="service.tipo_unidad or ''"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Placas</label>
+                            <input type="text" name="placas" class="form-control" t-att-value="service.placas or ''"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Transporte</label>
+                            <input type="text" name="transporte" class="form-control" t-att-value="service.transporte or ''"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Operador</label>
+                            <input type="text" name="operador1_nombre" class="form-control" t-att-value="service.operador1_nombre or ''"/>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Teléfono Monitoreo</label>
+                            <input type="text" name="tel_monitoreo_1" class="form-control" t-att-value="service.tel_monitoreo_1 or ''"/>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a t-att-href="'/mis-servicios/%s?access_token=%s' % (service.id, service.access_token)" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </t>
+    </template>
+</odoo>
